@@ -1,0 +1,22 @@
+# Air-Writing Digit Recognition – Python dependencies
+# Install with:  pip install -r requirements.txt
+
+# ── Web framework ──────────────────────────────────────────────────────────────
+flask>=2.3.0
+flask-cors>=4.0.0
+
+# ── Computer vision & hand tracking ───────────────────────────────────────────
+opencv-python>=4.8.0
+mediapipe>=0.10.0
+
+# ── Deep learning ─────────────────────────────────────────────────────────────
+tensorflow>=2.13.0
+# OR use the CPU-only build (smaller download):
+# tensorflow-cpu>=2.13.0
+
+# ── Numerics ──────────────────────────────────────────────────────────────────
+numpy>=1.24.0
+
+# ── Optional: used by train_model.py only ─────────────────────────────────────
+# (already included transitively via tensorflow)
+# keras>=2.13.0

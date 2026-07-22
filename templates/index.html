@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air-Writing Digit Recognition | CNN + MediaPipe</title>
+  <meta name="description" content="Real-time handwritten digit recognition using hand gestures captured by a webcam. Powered by MediaPipe, OpenCV, and a TensorFlow CNN trained on MNIST." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════ HERO HEADER ═══════════════════════════════ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo-group">
+        <div class="logo-icon" aria-hidden="true">✍️</div>
+        <div class="logo-text">
+          <h1 class="site-title">Air-Writing Digit Recognition</h1>
+          <p class="site-subtitle">Draw digits in the air&nbsp;&nbsp;·&nbsp;&nbsp;CNN reads your gesture</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-mediapipe">MediaPipe</span>
+        <span class="badge badge-tf">TensorFlow</span>
+        <span class="badge badge-opencv">OpenCV</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ MAIN CONTENT ══════════════════════════════ -->
+  <main class="main-content">
+
+    <!-- ── Status bar ──────────────────────────────────────────────────────── -->
+    <div class="status-bar" id="statusBar" aria-live="polite">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Initialising camera stream…</span>
+    </div>
+
+    <!-- ── Primary grid: webcam | canvas | result ─────────────────────────── -->
+    <section class="grid-three" aria-label="Recognition panels">
+
+      <!-- ── Webcam panel ───────────────────────────────────────────────────── -->
+      <article class="panel panel-webcam">
+        <div class="panel-header">
+          <div class="panel-icon">📷</div>
+          <h2 class="panel-title">Live Camera</h2>
+          <div class="panel-pill">MJPEG</div>
+        </div>
+        <div class="video-wrapper">
+          <img id="videoFeed"
+               src="/video_feed"
+               alt="Live webcam feed with hand landmarks"
+               class="video-feed"
+               onerror="handleVideoError()" />
+          <div class="video-overlay" id="videoOverlay">
+            <span class="overlay-icon">📷</span>
+            <span>Starting camera…</span>
+          </div>
+        </div>
+
+        <div class="gesture-guide">
+          <h3 class="guide-title">Gesture Guide</h3>
+          <ul class="guide-list">
+            <li>
+              <span class="guide-emoji">☝️</span>
+              <span class="guide-label"><strong>Index finger up</strong> — Draw mode (green dot)</span>
+            </li>
+            <li>
+              <span class="guide-emoji">✋</span>
+              <span class="guide-label"><strong>Open hand / fist</strong> — Pause drawing (orange dot)</span>
+            </li>
+            <li>
+              <span class="guide-emoji">🔵</span>
+              <span class="guide-label"><strong>Orange dot</strong> — Finger tracked, not drawing</span>
+            </li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- ── Canvas panel ───────────────────────────────────────────────────── -->
+      <article class="panel panel-canvas">
+        <div class="panel-header">
+          <div class="panel-icon">🖊️</div>
+          <h2 class="panel-title">Drawing Canvas</h2>
+          <div class="panel-pill live-pill" id="livePill">LIVE</div>
+        </div>
+
+        <div class="canvas-wrapper">
+          <img id="canvasPreview"
+               src=""
+               alt="Current drawing on the virtual canvas"
+               class="canvas-preview"
+               aria-label="Live canvas preview" />
+          <div class="canvas-empty-state" id="canvasEmpty">
+            <div class="empty-icon">✍️</div>
+            <p>Raise your <strong>index finger</strong> to start drawing</p>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnPredict" class="btn btn-primary" onclick="predictDigit()">
+            <span class="btn-icon">🧠</span>
+            Predict Digit
+          </button>
+          <button id="btnClear" class="btn btn-danger" onclick="clearCanvas()">
+            <span class="btn-icon">🗑️</span>
+            Clear Canvas
+          </button>
+        </div>
+      </article>
+
+      <!-- ── Result panel ───────────────────────────────────────────────────── -->
+      <article class="panel panel-result">
+        <div class="panel-header">
+          <div class="panel-icon">🔮</div>
+          <h2 class="panel-title">Prediction Result</h2>
+        </div>
+
+        <!-- Big digit display -->
+        <div class="digit-display" id="digitDisplay" aria-label="Predicted digit">
+          <div class="digit-placeholder" id="digitPlaceholder">?</div>
+          <div class="digit-value" id="digitValue" hidden>0</div>
+        </div>
+
+        <div class="confidence-row" id="confidenceRow" hidden>
+          <span class="conf-label">Confidence</span>
+          <div class="conf-bar-wrapper">
+            <div class="conf-bar" id="confBar">
+              <div class="conf-fill" id="confFill"></div>
+            </div>
+            <span class="conf-pct" id="confPct">0%</span>
+          </div>
+        </div>
+
+        <!-- Probability heatmap 0-9 -->
+        <div class="prob-grid" id="probGrid" aria-label="Digit probability heatmap">
+          <!-- filled by JS -->
+        </div>
+
+        <!-- Result message -->
+        <div class="result-message" id="resultMessage"></div>
+
+        <!-- Loading spinner -->
+        <div class="loader-wrapper" id="loader" hidden>
+          <div class="loader-ring"></div>
+          <span>Analysing drawing…</span>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- ── How-it-works section ────────────────────────────────────────────── -->
+    <section class="how-it-works" aria-label="How it works">
+      <h2 class="section-heading">How It Works</h2>
+      <ol class="steps-list">
+        <li class="step-item">
+          <div class="step-num">01</div>
+          <div class="step-body">
+            <strong>Webcam capture</strong>
+            <span>OpenCV reads each frame in real-time at up to 30 fps.</span>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">02</div>
+          <div class="step-body">
+            <strong>Hand detection</strong>
+            <span>MediaPipe Hands locates 21 key landmarks on your hand.</span>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">03</div>
+          <div class="step-body">
+            <strong>Index-finger tracking</strong>
+            <span>Landmark 8 (index fingertip) is mapped to canvas coordinates.</span>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">04</div>
+          <div class="step-body">
+            <strong>Drawing engine</strong>
+            <span>Paths are painted with anti-aliased lines on a virtual canvas.</span>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">05</div>
+          <div class="step-body">
+            <strong>Preprocessing</strong>
+            <span>Canvas is cropped, made square, resized to 28×28, and normalised.</span>
+          </div>
+        </li>
+        <li class="step-item">
+          <div class="step-num">06</div>
+          <div class="step-body">
+            <strong>CNN inference</strong>
+            <span>A TensorFlow model trained on MNIST classifies the digit (0-9).</span>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════ FOOTER ════════════════════════════════════ -->
+  <footer class="site-footer">
+    <p>Air-Writing Digit Recognition &nbsp;·&nbsp; MediaPipe + OpenCV + TensorFlow/Keras + Flask</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
